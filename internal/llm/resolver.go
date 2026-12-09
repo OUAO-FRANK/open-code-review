@@ -389,10 +389,16 @@ func tryOCRConfig(path string, opts ResolveOptions) (ResolvedEndpoint, bool, err
 	}
 
 	if opts.Provider != "" {
-		if opts.Provider != cfg.Provider {
+		provider := opts.Provider
+		if _, exists := cfg.Providers[provider]; !exists {
+			if preset, ok := LookupProvider(provider); ok {
+				provider = preset.Name
+			}
+		}
+		if provider != cfg.Provider {
 			cfg.Model = ""
 		}
-		cfg.Provider = opts.Provider
+		cfg.Provider = provider
 	}
 	if cfg.Provider != "" {
 		return tryProviderConfig(cfg, opts.Model, opts.Context)

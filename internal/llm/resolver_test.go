@@ -509,12 +509,35 @@ func TestResolveEndpointWithOptions_SameProviderPreservesTopLevelModel(t *testin
 		},
 	})
 
-	ep, err := ResolveEndpointWithOptions(path, ResolveOptions{Provider: "openai"})
+	for _, provider := range []string{"openai", "OpenAI"} {
+		t.Run(provider, func(t *testing.T) {
+			ep, err := ResolveEndpointWithOptions(path, ResolveOptions{Provider: provider})
+			if err != nil {
+				t.Fatalf("ResolveEndpointWithOptions: %v", err)
+			}
+			if ep.Provider != "openai" || ep.Model != "gpt-5.4" {
+				t.Fatalf("provider = %q, model = %q", ep.Provider, ep.Model)
+			}
+		})
+	}
+}
+
+func TestResolveEndpointWithOptions_ExactPresetEntryWins(t *testing.T) {
+	clearAllEnv(t)
+	path, _ := writeResolverConfig(t, configFile{
+		Provider: "openai",
+		Providers: map[string]providerEntryConfig{
+			"openai": {APIKey: "lowercase-fixture", Model: "lowercase-model"},
+			"OpenAI": {APIKey: "mixed-case-fixture", Model: "mixed-case-model"},
+		},
+	})
+
+	ep, err := ResolveEndpointWithOptions(path, ResolveOptions{Provider: "OpenAI"})
 	if err != nil {
 		t.Fatalf("ResolveEndpointWithOptions: %v", err)
 	}
-	if ep.Provider != "openai" || ep.Model != "gpt-5.4" {
-		t.Fatalf("endpoint = %+v", ep)
+	if ep.Provider != "OpenAI" || ep.Model != "mixed-case-model" {
+		t.Fatalf("provider = %q, model = %q", ep.Provider, ep.Model)
 	}
 }
 
