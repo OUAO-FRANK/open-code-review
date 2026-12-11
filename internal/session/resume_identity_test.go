@@ -413,7 +413,7 @@ func TestUnknownLineageSchemaIsIgnored(t *testing.T) {
 		Type:          "resume_lineage",
 		SchemaVersion: "ocr.resume-lineage/v99",
 		ParentRunID:   "run-parent",
-	})
+	}, nil)
 	if s.ResumeLineage != nil {
 		t.Errorf("want an unknown schema ignored, got %+v", s.ResumeLineage)
 	}

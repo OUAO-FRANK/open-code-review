@@ -71,6 +71,21 @@ func TestLoadComments_LaterCheckpointSupersedes(t *testing.T) {
 	if len(got) != 1 || got[0].Content != "fresh" {
 		t.Fatalf("expected only the superseding comment, got %+v", got)
 	}
+
+	summaries, err := ListSessions(repoDir)
+	if err != nil || len(summaries) != 1 {
+		t.Fatalf("ListSessions returned %d summaries, err=%v", len(summaries), err)
+	}
+	if count := summaries[0].TotalComments; count != len(got) {
+		t.Errorf("listed comment count = %d, want %d replayed comments", count, len(got))
+	}
+	summary, _, err := LoadDetail(repoDir, sh.SessionID)
+	if err != nil {
+		t.Fatalf("LoadDetail: %v", err)
+	}
+	if count := summary.TotalComments; count != len(got) {
+		t.Errorf("detail comment count = %d, want %d replayed comments", count, len(got))
+	}
 }
 
 func TestLoadComments_MissingSession(t *testing.T) {

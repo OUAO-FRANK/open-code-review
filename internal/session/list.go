@@ -195,10 +195,11 @@ func readSummary(path, sessionID, repoDir string, visit func(summaryRecord)) (*S
 		RepoDir:   repoDir,
 		Aborted:   true,
 	}
+	commentCounts := make(map[string]int)
 	var err error
 	summary.Running, summary.Aborted, err = ReadWithLiveness(path, func(reader io.Reader) (bool, error) {
 		readErr := readSessionRecords(reader, path, func(rec summaryRecord) {
-			applyRecordToSummary(summary, rec)
+			applyRecordToSummary(summary, rec, commentCounts)
 			if visit != nil {
 				visit(rec)
 			}
@@ -243,7 +244,7 @@ func readSessionRecords(source io.Reader, path string, apply func(summaryRecord)
 	}
 }
 
-func applyRecordToSummary(s *Summary, rec summaryRecord) {
+func applyRecordToSummary(s *Summary, rec summaryRecord, commentCounts map[string]int) {
 	ts := parseRecordTime(rec.Timestamp)
 	switch rec.Type {
 	case "session_start":
@@ -280,14 +281,22 @@ func applyRecordToSummary(s *Summary, rec summaryRecord) {
 			TargetProvider: rec.TargetProvider,
 			TargetModel:    rec.TargetModel,
 		}
-	case "review_item_done":
-		s.CompletedFiles++
-		s.TotalComments += countCommentsRaw(rec.Comments)
-	case "review_item_reused":
-		s.ReusedFiles++
-		s.TotalComments += countCommentsRaw(rec.Comments)
+	case "review_item_done", "review_item_reused":
+		if rec.Type == "review_item_done" {
+			s.CompletedFiles++
+		} else {
+			s.ReusedFiles++
+		}
+		count := countCommentsRaw(rec.Comments)
+		if rec.Fingerprint != "" {
+			s.TotalComments -= commentCounts[rec.Fingerprint]
+			commentCounts[rec.Fingerprint] = count
+		}
+		s.TotalComments += count
 	case "review_item_failed":
 		s.FailedFiles++
+		s.TotalComments -= commentCounts[rec.Fingerprint]
+		delete(commentCounts, rec.Fingerprint)
 	case "session_end":
 		s.Aborted = false
 		if rec.RunManifest != nil && rec.RunManifest.SchemaVersion == ManifestSchemaVersion {
